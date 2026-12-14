@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>my little crm</title>
+<meta name="claude:search" content="A soft blue pixel-art style CRM viewer for contact spreadsheets. Paste or import rows from Google Sheets, then browse them as cards, filter by status, search, edit and copy the data back as CSV. Looks like a y2k handheld note with halftone dots and wobbly pixel headings. Also called a contact tracker or people list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dbe9fb;--paper:#f3f8ff;--ink:#1f33e0;--mid:#7f9be6;--soft:#c3d8f8;--text:#16205e;--dot:rgba(31,51,224,.6);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1433;--paper:#161e4a;--ink:#93abff;--mid:#4a5fc0;--soft:#232d66;--text:#dfe7ff;--dot:rgba(147,171,255,.55);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1433;--paper:#161e4a;--ink:#93abff;--mid:#4a5fc0;--soft:#232d66;--text:#dfe7ff;--dot:rgba(147,171,255,.55);color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"DotGothic16","Pixelify Sans",ui-monospace,Menlo,monospace;font-size:15px;line-height:1.5;min-height:100vh}
+.wrap{max-width:980px;margin:0 auto;padding:20px 18px 60px;position:relative}
+.hero{position:relative;padding:34px 0 18px;text-align:center;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-20px -20px auto auto;width:62%;height:130%;background:radial-gradient(circle,var(--dot) 1.1px,transparent 1.5px) 0 0/4px 4px;-webkit-mask-image:radial-gradient(circle at 100% 0,#000 0,transparent 68%);mask-image:radial-gradient(circle at 100% 0,#000 0,transparent 68%);transform:rotate(-8deg);pointer-events:none}
+.hero::after{content:"";position:absolute;left:-30px;bottom:-30px;width:40%;height:90%;background:radial-gradient(circle,var(--dot) 1.1px,transparent 1.5px) 0 0/4px 4px;-webkit-mask-image:radial-gradient(circle at 0 100%,#000 0,transparent 65%);mask-image:radial-gradient(circle at 0 100%,#000 0,transparent 65%);pointer-events:none}
+h1,h2,.pf{font-family:"Pixelify Sans","DotGothic16",ui-monospace,monospace;font-weight:600;color:var(--ink);margin:0}
+h1{font-size:clamp(46px,11vw,92px);line-height:1;letter-spacing:.02em;position:relative;z-index:1}
+.w{display:inline-block;transform-origin:50% 100%}
+.note{position:relative;z-index:1;margin:14px auto 0;color:var(--ink);font-size:16px;max-width:30ch}
+.star{display:inline-block;width:14px;height:14px;color:var(--ink);vertical-align:-1px}
+.sc{position:absolute;z-index:1;color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 14px}
+.btn{font-family:"Pixelify Sans",ui-monospace,monospace;font-size:16px;color:var(--ink);background:var(--paper);border:0;padding:7px 14px;cursor:pointer;box-shadow:-3px 0 0 var(--ink),3px 0 0 var(--ink),0 -3px 0 var(--ink),0 3px 0 var(--ink);margin:3px}
+.btn:hover{background:var(--soft)}
+.btn:active{transform:translate(2px,2px)}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px dashed var(--ink);outline-offset:4px}
+.search{display:block;width:100%;max-width:420px;margin:0 auto 16px;font:inherit;font-size:16px;color:var(--text);background:var(--paper);border:0;padding:9px 14px;box-shadow:-3px 0 0 var(--ink),3px 0 0 var(--ink),0 -3px 0 var(--ink),0 3px 0 var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}
+.chip{font-family:"Pixelify Sans",ui-monospace,monospace;font-size:14px;background:transparent;color:var(--ink);border:0;padding:3px 10px;cursor:pointer;box-shadow:-2px 0 0 var(--mid),2px 0 0 var(--mid),0 -2px 0 var(--mid),0 2px 0 var(--mid)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);box-shadow:-2px 0 0 var(--ink),2px 0 0 var(--ink),0 -2px 0 var(--ink),0 2px 0 var(--ink)}
+.count{text-align:center;color:var(--mid);margin:6px 0 22px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.card{position:relative;text-align:left;font:inherit;color:var(--text);background:var(--paper);border:0;padding:14px 16px 16px;cursor:pointer;box-shadow:-3px 0 0 var(--ink),3px 0 0 var(--ink),0 -3px 0 var(--ink),0 3px 0 var(--ink),6px 6px 0 var(--soft);margin:3px}
+.card:hover{background:var(--soft)}
+.card h2{font-size:22px;line-height:1.15;margin-bottom:6px;word-break:break-word}
+.tag{display:inline-block;font-family:"Pixelify Sans",ui-monospace,monospace;font-size:13px;color:#16205e;padding:0 8px;margin:0 6px 6px 0;box-shadow:-2px 0 0 var(--ink),2px 0 0 var(--ink),0 -2px 0 var(--ink),0 2px 0 var(--ink)}
+.tag.hi{background:var(--ink);color:var(--paper)}
+.f{font-size:14px;margin:2px 0;overflow-wrap:anywhere}
+.f b{font-weight:400;color:var(--mid)}
+.empty{grid-column:1/-1;text-align:center;padding:40px 10px;color:var(--ink)}
+.empty .pf{font-size:26px;margin-bottom:8px}
+.ov{position:fixed;inset:0;background:rgba(14,20,51,.45);display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.modal{background:var(--paper);width:100%;max-width:460px;max-height:88vh;overflow:auto;padding:20px;box-shadow:-3px 0 0 var(--ink),3px 0 0 var(--ink),0 -3px 0 var(--ink),0 3px 0 var(--ink)}
+.modal h2{font-size:26px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mid);margin:10px 0 3px}
+input,select,textarea{width:100%;font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:0;padding:7px 10px;box-shadow:-2px 0 0 var(--mid),2px 0 0 var(--mid),0 -2px 0 var(--mid),0 2px 0 var(--mid)}
+textarea{min-height:170px;resize:vertical;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.hint{font-size:13px;color:var(--mid);margin:0 0 8px}
+.panel{background:var(--paper);padding:16px;margin:0 3px 22px;box-shadow:-3px 0 0 var(--ink),3px 0 0 var(--ink),0 -3px 0 var(--ink),0 3px 0 var(--ink)}
+.panel h2{font-size:22px;margin-bottom:6px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.sc{animation:tw 3s steps(2) infinite}.sc:nth-child(2n){animation-delay:1.2s}@keyframes tw{50%{opacity:.25}}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="st" viewBox="0 0 7 7" shape-rendering="crispEdges"><path fill="currentColor" d="M3 0h1v2h1v1h2v1h-2v1h-1v2h-1v-2h-1v-1h-2v-1h2v-1h1z"/></symbol></svg>
+<div class="wrap">
+  <header class="hero">
+    <svg class="sc star" style="left:8%;top:30px;width:22px;height:22px"><use href="#st"/></svg>
+    <svg class="sc star" style="right:12%;top:70px"><use href="#st"/></svg>
+    <svg class="sc star" style="left:22%;bottom:10px;width:10px;height:10px"><use href="#st"/></svg>
+    <h1 data-wob>my little crm</h1>
+    <p class="note"><svg class="star"><use href="#st"/></svg> so many people &amp; i don’t forget why <svg class="star"><use href="#st"/></svg></p>
+  </header>
+
+  <div class="bar">
+    <button class="btn solid" id="add">+ add person</button>
+    <button class="btn" id="csvBtn">paste / copy csv</button>
+    <button class="btn" id="fileBtn">import file</button>
+    <button class="btn" id="theme" aria-label="Switch light or dark">☾ / ☀</button>
+    <input type="file" id="file" accept=".csv,.tsv,.txt" hidden>
+  </div>
+
+  <section class="panel" id="panel" hidden>
+    <h2 data-wob>csv</h2>
+    <p class="hint">In Google Sheets, select your cells, copy, and paste here. Then press load. To go back, press copy and paste into the sheet.</p>
+    <textarea id="ta" aria-label="CSV or pasted sheet cells" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn solid" id="load">load</button>
+      <button class="btn" id="copy">copy</button>
+      <button class="btn" id="sample">show sample</button>
+      <button class="btn" id="close">close</button>
+    </div>
+  </section>
+
+  <input class="search" id="q" type="search" placeholder="search people…" aria-label="Search people">
+  <div class="chips" id="chips"></div>
+  <p class="count" id="count"></p>
+  <main class="grid" id="grid"></main>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const SAMPLE="Name,Company,Status,Last contacted,Notes\nMaya Lin,Little Pop Shop,Warm,2026-12-01,wants a simple site with a shop page\nJordan Reyes,Bright Dental,Cold,2026-09-14,met at the fair; follow up in spring\nAmara Okafor,Studio Ode,Client,2026-12-10,logo done; needs about page\nSam Park,Corner Books,Warm,2026-10-20,asked about pricing\nTess Wu,Moon Bakery,New,,found on instagram";
+let cols=[],rows=[],filter="all",q="",editing=null;
+
+function wob(el){const t=el.textContent;el.textContent="";[...t].forEach((c,i)=>{const s=document.createElement("span");s.className="w";s.textContent=c===" "?"\u00a0":c;const sy=[1,1.2,.9,1.12,.84,1.24][i%6],sx=[1,.88,1.14,1,1.1,.92][(i*5)%6],ty=[0,-3,2,-1,3,-2][(i*7)%6];s.style.transform="translateY("+ty+"px) scale("+sx+","+sy+")";el.appendChild(s)})}
+function wobAll(){document.querySelectorAll("[data-wob]").forEach(el=>{if(!el.dataset.done){wob(el);el.dataset.done=1}})}
+
+function parse(t){const d=(t.split(/\r?\n/)[0]||"").includes("\t")?"\t":",";const out=[];let r=[],c="",inq=false;for(let i=0;i<t.length;i++){const ch=t[i];if(inq){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else inq=false}else c+=ch}else if(ch=='"')inq=true;else if(ch===d){r.push(c);c=""}else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);c="";out.push(r);r=[]}else c+=ch}if(c!==""||r.length){r.push(c);out.push(r)}return out.filter(r=>r.some(x=>x.trim()!==""))}
+function setFromText(t){const p=parse(t);if(p.length<1)return false;cols=p[0].map((h,i)=>h.trim()||"column "+(i+1));rows=p.slice(1).map(r=>{const o={};cols.forEach((c,i)=>o[c]=(r[i]||"").trim());return o});filter="all";save();render();return true}
+function toCSV(){const e=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;return[cols.map(e).join(",")].concat(rows.map(r=>cols.map(c=>e(r[c]||"")).join(","))).join("\n")}
+function save(){try{localStorage.setItem("pxcrm",JSON.stringify({cols,rows}))}catch(e){}}
+function init(){let d=null;try{d=JSON.parse(localStorage.getItem("pxcrm"))}catch(e){}if(d&&d.cols&&d.cols.length){cols=d.cols;rows=d.rows||[]}else{setFromText(SAMPLE)}}
+
+const stC=()=>cols.find(c=>/status|stage/i.test(c));
+const dtC=()=>cols.find(c=>/last|date|contacted|touch/i.test(c));
+function stale(r){const c=dtC();if(!c||!r[c])return false;const t=Date.parse(r[c]);return !isNaN(t)&&(Date.now()-t)/864e5>45}
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+const hues=[215,195,255,320,160,40];
+function tagFor(v,all){const t=el("span","tag",v);t.style.background="hsl("+hues[all.indexOf(v)%hues.length]+" 80% 86%)";return t}
+
+function render(){
+  const sc=stC(),nc=cols[0];
+  const sts=sc?[...new Set(rows.map(r=>r[sc]).filter(Boolean))]:[];
+  const chips=$("#chips");chips.textContent="";
+  if(sts.length){["all"].concat(sts).forEach(s=>{const b=el("button","chip",s);b.setAttribute("aria-pressed",String(filter===s));b.onclick=()=>{filter=s;render()};chips.appendChild(b)})}
+  const list=rows.map((r,i)=>[r,i]).filter(([r])=>(filter==="all"||!sc||r[sc]===filter)&&(!q||cols.some(c=>(r[c]||"").toLowerCase().includes(q))));
+  const nudge=rows.filter(stale).length;
+  $("#count").textContent=rows.length+" people"+(nudge?" · "+nudge+" could use a hello":"");
+  const g=$("#grid");g.textContent="";
+  if(!list.length){const e=el("div","empty");const t=el("div","pf",rows.length?"nobody here":"nothing yet");t.dataset.wob=1;e.appendChild(t);e.appendChild(el("div",null,rows.length?"Try another search or status.":"Press “add person” or paste your sheet with “paste / copy csv”."));g.appendChild(e);wobAll();return}
+  list.forEach(([r,i])=>{
+    const b=el("button","card");b.type="button";b.onclick=()=>openEdit(i);
+    b.appendChild(el("h2",null,r[nc]||"(no name)"));
+    const row=el("div");
+    if(sc&&r[sc])row.appendChild(tagFor(r[sc],sts));
+    if(stale(r)){const h=el("span","tag hi","say hi?");row.appendChild(h)}
+    if(row.childNodes.length)b.appendChild(row);
+    cols.forEach(c=>{if(c===nc||c===sc||!r[c])return;const f=el("div","f");f.appendChild(el("b",null,c+": "));f.appendChild(document.createTextNode(r[c]));b.appendChild(f)});
+    g.appendChild(b)});
+}
+
+function openEdit(i){
+  editing=i;const isNew=i<0;const r=isNew?{}:rows[i];const inputs={};
+  const ov=el("div","ov");const m=el("div","modal");m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");
+  const h=el("h2",null,isNew?"new person":(r[cols[0]]||"edit"));h.dataset.wob=1;m.appendChild(h);
+  const sc=stC();const known=sc?[...new Set(rows.map(x=>x[sc]).filter(Boolean))]:[];
+  cols.forEach(c=>{const l=el("label",null,c);const id="f"+Math.random().toString(36).slice(2);l.htmlFor=id;m.appendChild(l);
+    let inp;
+    if(c===sc&&known.length){inp=el("input");inp.setAttribute("list",id+"l");const dl=el("datalist");dl.id=id+"l";known.forEach(k=>{const o=el("option");o.value=k;dl.appendChild(o)});m.appendChild(dl)}
+    else inp=el("input");
+    inp.id=id;inp.value=r[c]||"";if(/date|last/i.test(c)&&!r[c]&&isNew)inp.value=new Date().toISOString().slice(0,10);
+    inputs[c]=inp;m.appendChild(inp)});
+  const row=el("div","row");
+  const sv=el("button","btn solid","save");sv.type="button";
+  const ca=el("button","btn","cancel");ca.type="button";
+  sv.onclick=()=>{const o={};cols.forEach(c=>o[c]=inputs[c].value.trim());if(isNew)rows.unshift(o);else rows[i]=o;save();close();render()};
+  ca.onclick=close;row.appendChild(sv);row.appendChild(ca);
+  if(!isNew){const dl=el("button","btn","delete");dl.type="button";let armed=false;dl.onclick=()=>{if(!armed){armed=true;dl.textContent="really delete?";return}rows.splice(i,1);save();close();render()};row.appendChild(dl)}
+  m.appendChild(row);ov.appendChild(m);ov.onclick=e=>{if(e.target===ov)close()};
+  function close(){ov.remove();document.removeEventListener("keydown",esc)}
+  function esc(e){if(e.key==="Escape")close()}
+  document.addEventListener("keydown",esc);
+  document.body.appendChild(ov);wobAll();const first=m.querySelector("input");if(first)first.focus();
+}
+
+$("#add").onclick=()=>openEdit(-1);
+$("#q").oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
+$("#csvBtn").onclick=()=>{const p=$("#panel");p.hidden=!p.hidden;if(!p.hidden){$("#ta").value=toCSV();$("#ta").focus()}};
+$("#close").onclick=()=>{$("#panel").hidden=true};
+$("#load").onclick=()=>{if(setFromText($("#ta").value)){$("#panel").hidden=true}};
+$("#sample").onclick=()=>{$("#ta").value=SAMPLE};
+$("#copy").onclick=async()=>{const ta=$("#ta");ta.value=toCSV();ta.select();try{await navigator.clipboard.writeText(ta.value);$("#copy").textContent="copied!"}catch(e){$("#copy").textContent="press ctrl/cmd+c"}setTimeout(()=>$("#copy").textContent="copy",1800)};
+$("#fileBtn").onclick=()=>$("#file").click();
+$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>setFromText(String(r.result));r.readAsText(f);e.target.value=""};
+$("#theme").onclick=()=>{const d=document.documentElement;const dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.dataset.theme=dark?"light":"dark"};
+
+init();wobAll();render();
+</script>
+</body>
+</html>
